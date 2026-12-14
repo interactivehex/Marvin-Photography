@@ -2,95 +2,102 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Marvin Photos</title>
+    <meta name="description" content="Emotion, Captured Through My Lens. Concert, nature and architecture photography by Marvin.">
+    <link rel="canonical" href="https://interactivehex.github.io/Marvin-Photos/">
     <meta property="og:title" content="Marvin Photos"/>
     <meta property="og:description" content="Emotion, Captured Through My Lens."/>
     <meta property="og:url" content="https://interactivehex.github.io/Marvin-Photos/"/>
     <meta property="og:image" content="https://interactivehex.github.io/Marvin-Photos/images/logo.png"/>
     <meta property="og:type" content="website"/>
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <link rel="icon" type="image/x-icon" href="images/favicon.png">
+    <link rel="icon" type="image/png" href="images/favicon.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,400..900&family=Noto+Serif:ital,wght@0,100..900;1,100..900&display=swap">
     <link rel="stylesheet" href="style.css">
     <script src="https://kit.fontawesome.com/b328cd97ae.js" crossorigin="anonymous"></script>
 </head>
 <body>
     <header class="navbar">
         <nav>
-            <li><a class="nav-left logo" href="#">Marvin Photos</a></li>
-            <div class="nav-right">
-                <ul>
-                    <!-- <li><a href="#about">About</a></li> -->
-                    <a href="https://www.instagram.com/marvinmofeed" target="_blank"><i class="fa-brands fa-instagram"></i></a>
-                </ul>
-            </div>
+            <a class="logo" href="#">Marvin Photos</a>
+            <ul class="nav-right">
+                <!-- <li><a href="#about">About</a></li> -->
+                <li><a href="https://www.instagram.com/marvinmofeed" target="_blank" rel="noopener noreferrer" aria-label="Instagram"><i class="fa-brands fa-instagram" aria-hidden="true"></i></a></li>
+            </ul>
         </nav>
     </header>
-    <section class="landing">
-        <div class="slide active">
-            <img src="images/photo1.jpg" alt="Photo 1">
-            <div class="title">Elegy To The Moon</div>
-            <div class="subtitle">4th October 2025</div>
-        </div>
-        <div class="slide">
-            <img src="images/photo2.jpg" alt="Photo 2">
-            <div class="title">Silk N' Smoke</div>
-            <div class="subtitle">14th August 2025</div>
-        </div>
-        <div class="slide">
-            <img src="images/photo3.jpg" alt="Photo 3">
-            <div class="title">1984 Band</div>
-            <div class="subtitle">10th November 2025</div>
-        </div>
-        <div class="slide">
-            <img src="images/photo4.jpg" alt="Photo 4">
-            <div class="title">Stormalong</div>
-            <div class="subtitle">17th June 2026</div>
-        </div>
-         <div class="dots">
-            <span class="dot active" data-slide="0"></span>
-            <span class="dot" data-slide="1"></span>
-            <span class="dot" data-slide="2"></span>
-            <span class="dot" data-slide="3"></span>
-        </div>
-    </section>
-    <section class="highlights">
-        <h2>Highlights</h2>
-        <div class="gallery">
-            <img src="images/h1.jpg" alt="">
-            <img src="images/h2.jpg" alt="">
-            <img src="images/h3.jpg" alt="">
-            <img src="images/h4.jpg" alt="">
-            <img src="images/h5.jpg" alt="">
-            <img src="images/h6.jpg" alt="">
-            <img src="images/h7.jpg" alt="">
-            <img src="images/h8.jpg" alt="">
-            <img src="images/h9.jpg" alt="">
-            <img src="images/h10.jpg" alt="">
-            <img src="images/h11.jpg" alt="">
-            <img src="images/h12.jpg" alt="">
-        </div>
-    </section>
-    <section id="about">
-	<div class="about-pic">
-		<img src="images/pic.jpg" alt="">
-	</div>
-	<div class="about-text">
-		<h2>About Me</h2>
-		<p>
-			Hi, I'm Marvin, started as a hobbyist photographer then got into concert photography. I focus on capturing real moments and the energy of live events.
-			<br>I also enjoy photographing nature, architecture and experimenting with different styles.
-	<div class="socials">
-		<a href="https://www.instagram.com/marvinmofeed" target="_blank"><i class="fa-brands fa-instagram"></i></a>
-	</div>
-    </section>
+    <main>
+        <section class="landing" aria-label="Featured shoots">
+            <div class="slide active">
+                <img src="images/photo1.jpg" alt="Elegy To The Moon" width="1920" height="1080" fetchpriority="high">
+                <div class="title">Elegy To The Moon</div>
+                <div class="subtitle">4th October 2025</div>
+            </div>
+            <div class="slide">
+                <img src="images/photo2.jpg" alt="Silk N' Smoke" width="1920" height="1080">
+                <div class="title">Silk N' Smoke</div>
+                <div class="subtitle">14th August 2025</div>
+            </div>
+            <div class="slide">
+                <img src="images/photo3.jpg" alt="1984 Band" width="1920" height="1080">
+                <div class="title">1984 Band</div>
+                <div class="subtitle">10th November 2025</div>
+            </div>
+            <div class="slide">
+                <img src="images/photo4.jpg" alt="Stormalong" width="2534" height="1425">
+                <div class="title">Stormalong</div>
+                <div class="subtitle">17th June 2026</div>
+            </div>
+            <div class="dots">
+                <button type="button" class="dot active" data-slide="0" aria-label="Show slide 1"></button>
+                <button type="button" class="dot" data-slide="1" aria-label="Show slide 2"></button>
+                <button type="button" class="dot" data-slide="2" aria-label="Show slide 3"></button>
+                <button type="button" class="dot" data-slide="3" aria-label="Show slide 4"></button>
+            </div>
+        </section>
+        <section class="highlights">
+            <h2>Highlights</h2>
+            <div class="gallery">
+                <img src="images/h1.jpg" alt="Highlight photo 1" width="1080" height="1350" loading="lazy" decoding="async">
+                <img src="images/h2.jpg" alt="Highlight photo 2" width="1080" height="1350" loading="lazy" decoding="async">
+                <img src="images/h3.jpg" alt="Highlight photo 3" width="2048" height="1365" loading="lazy" decoding="async">
+                <img src="images/h4.jpg" alt="Highlight photo 4" width="1080" height="1620" loading="lazy" decoding="async">
+                <img src="images/h5.jpg" alt="Highlight photo 5" width="1350" height="1080" loading="lazy" decoding="async">
+                <img src="images/h6.jpg" alt="Highlight photo 6" width="1146" height="1433" loading="lazy" decoding="async">
+                <img src="images/h7.jpg" alt="Highlight photo 7" width="1080" height="1350" loading="lazy" decoding="async">
+                <img src="images/h8.jpg" alt="Highlight photo 8" width="1080" height="1350" loading="lazy" decoding="async">
+                <img src="images/h9.jpg" alt="Highlight photo 9" width="1620" height="1080" loading="lazy" decoding="async">
+                <img src="images/h10.jpg" alt="Highlight photo 10" width="1080" height="1350" loading="lazy" decoding="async">
+                <img src="images/h11.jpg" alt="Highlight photo 11" width="1080" height="1350" loading="lazy" decoding="async">
+                <img src="images/h12.jpg" alt="Highlight photo 12" width="1080" height="1350" loading="lazy" decoding="async">
+            </div>
+        </section>
+        <section id="about">
+            <div class="about-pic">
+                <img src="images/pic.jpg" alt="Portrait of Marvin" width="671" height="671" loading="lazy" decoding="async">
+            </div>
+            <div class="about-text">
+                <h2>About Me</h2>
+                <p>
+                    Hi, I'm Marvin. I started as a hobbyist photographer, then got into concert photography. I focus on capturing real moments and the energy of live events.
+                    <br>I also enjoy photographing nature and architecture, and experimenting with different styles.
+                </p>
+                <div class="socials">
+                    <a href="https://www.instagram.com/marvinmofeed" target="_blank" rel="noopener noreferrer" aria-label="Instagram"><i class="fa-brands fa-instagram" aria-hidden="true"></i></a>
+                </div>
+            </div>
+        </section>
+    </main>
     <footer>
         <p>© 2026 - Marvin Photos</p>
     </footer>
-    <div id="fullscreen-viewer">
-        <span id="close-viewer"><i class="fa-solid fa-xmark"></i></span>
-        <img id="viewer-img" src="">
-        <div id="viewer-prev"><i class="fa-solid fa-angle-left"></i></div>
-        <div id="viewer-next"><i class="fa-solid fa-angle-right"></i></div>
+    <div id="fullscreen-viewer" role="dialog" aria-modal="true" aria-label="Photo viewer" hidden>
+        <button type="button" id="close-viewer" aria-label="Close"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+        <img id="viewer-img" alt="">
+        <button type="button" id="viewer-prev" aria-label="Previous photo"><i class="fa-solid fa-angle-left" aria-hidden="true"></i></button>
+        <button type="button" id="viewer-next" aria-label="Next photo"><i class="fa-solid fa-angle-right" aria-hidden="true"></i></button>
     </div>
     <script src="script.js"></script>
 </body>
