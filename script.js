@@ -1,3 +1,22 @@
+// ---------- Smooth image loading ----------
+// Photos stay invisible (with a blurred preview behind them) until they have
+// fully arrived. The promise resolves once the photo is ready, or has failed.
+function whenLoaded(img) {
+    return new Promise(resolve => {
+        const done = () => {
+            if (img.naturalWidth) img.classList.add('loaded');
+            resolve();
+        };
+        if (img.complete && img.currentSrc) done();
+        else {
+            img.addEventListener('load', done, { once: true });
+            img.addEventListener('error', done, { once: true });
+        }
+    });
+}
+
+document.querySelectorAll('.photo img, .about-pic img').forEach(whenLoaded);
+
 // ---------- Landing slideshow ----------
 const slides = document.querySelectorAll('.slide');
 const dots = document.querySelectorAll('.dot');
@@ -17,8 +36,25 @@ function showSlide(index) {
     dots[current].setAttribute('aria-current', 'true');
 }
 
+// Load the slides one after another, so on slow wifi the first one gets it all
+const readySlides = new Set();
+
+(async () => {
+    for (const slide of slides) {
+        const img = slide.querySelector('img');
+        if (img.dataset.src) {
+            img.srcset = img.dataset.srcset;
+            img.src = img.dataset.src;
+        }
+        await whenLoaded(img);
+        readySlides.add(slide);
+    }
+})();
+
 function nextSlide() {
-    showSlide((current + 1) % slides.length);
+    const next = (current + 1) % slides.length;
+    // Stay on this slide a bit longer if the next one is still downloading
+    if (readySlides.has(slides[next])) showSlide(next);
 }
 
 function startSlideshow() {
@@ -43,7 +79,7 @@ dots[current].setAttribute('aria-current', 'true');
 startSlideshow();
 
 // ---------- Gallery scroll reveal ----------
-const galleryImgs = Array.from(document.querySelectorAll('.gallery img'));
+const photos = Array.from(document.querySelectorAll('.photo'));
 
 if ('IntersectionObserver' in window) {
     const observer = new IntersectionObserver((entries) => {
@@ -55,91 +91,326 @@ if ('IntersectionObserver' in window) {
         });
     }, { threshold: 0.1 });
 
-    galleryImgs.forEach(img => observer.observe(img));
+    photos.forEach(photo => observer.observe(photo));
 } else {
-    galleryImgs.forEach(img => img.classList.add('reveal'));
+    photos.forEach(photo => photo.classList.add('reveal'));
 }
 
 // ---------- Fullscreen viewer ----------
-const viewer = document.getElementById('fullscreen-viewer');
-const viewerImg = document.getElementById('viewer-img');
-const closeBtn = document.getElementById('close-viewer');
-const prevBtn = document.getElementById('viewer-prev');
-const nextBtn = document.getElementById('viewer-next');
+const viewer = document.getElementById('viewer');
+const viewerBg = viewer.querySelector('.viewer-bg');
+const track = viewer.querySelector('.viewer-track');
+const closeBtn = viewer.querySelector('.viewer-close');
+const prevBtn = viewer.querySelector('.viewer-prev');
+const nextBtn = viewer.querySelector('.viewer-next');
+const pageParts = document.querySelectorAll('header, main, footer');
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
-let currentIndex = 0;
-let lastFocused = null;
+const EASE = 'cubic-bezier(0.22, 0.8, 0.24, 1)';
+const SLIDE_GAP = 40; // space between photos while swiping
 
-function showImage(index) {
-    currentIndex = (index + galleryImgs.length) % galleryImgs.length;
-    const img = galleryImgs[currentIndex];
-    viewerImg.src = img.src;
-    viewerImg.alt = img.alt;
+let state = 'closed'; // closed -> opening -> open -> closing -> closed
+let index = 0;
+let slots = [];       // [previous, current, next]
+let openAnims = [];
+let swipe = null;     // the swipe animation in progress, if any
+
+const wrap = (i) => (i + photos.length) % photos.length;
+const time = (ms) => (reducedMotion.matches ? 0 : ms);
+const step = () => viewer.clientWidth + SLIDE_GAP;
+
+// Size a photo to fit the screen, leaving room for the buttons
+function sizeFrame(slot) {
+    const { width, height } = photos[slot.index].querySelector('img').attributes;
+    const w = Number(width.value);
+    const h = Number(height.value);
+    const phone = viewer.clientWidth <= 600;
+    const maxW = viewer.clientWidth - (phone ? 0 : 200);
+    const maxH = viewer.clientHeight - (phone ? 170 : 60);
+    const scale = Math.min(maxW / w, maxH / h, 1);
+    slot.frame.style.width = `${w * scale}px`;
+    slot.frame.style.height = `${h * scale}px`;
 }
 
-function openViewer(index) {
-    lastFocused = document.activeElement;
-    showImage(index);
+function addImage(slot, src, alt) {
+    const img = new Image();
+    img.alt = alt;
+    img.draggable = false;
+    img.decoding = 'sync';
+    img.src = src;
+    if (img.complete && img.naturalWidth) img.classList.add('loaded');
+    slot.frame.append(img);
+    return img;
+}
+
+function makeSlot(photoIndex) {
+    const photo = photos[photoIndex];
+    const thumb = photo.querySelector('img');
+    const el = document.createElement('div');
+    const frame = document.createElement('div');
+    el.className = 'viewer-slot';
+    frame.className = 'viewer-frame blur-up';
+    frame.style.setProperty('--blur', photo.style.getPropertyValue('--blur'));
+    el.append(frame);
+    track.append(el);
+
+    const slot = { index: photoIndex, el, frame, full: null };
+    sizeFrame(slot);
+
+    // Start from the gallery version, which is usually downloaded already
+    if (thumb.complete && thumb.naturalWidth) addImage(slot, thumb.currentSrc, '');
+    else {
+        thumb.loading = 'eager';
+        whenLoaded(thumb).then(() => {
+            if (!thumb.naturalWidth || slot.full?.classList.contains('loaded')) return;
+            const img = addImage(slot, thumb.currentSrc, '');
+            frame.prepend(img); // keep it underneath the full version
+            whenLoaded(img);
+        });
+    }
+    return slot;
+}
+
+// Then fade in the full quality version once it has arrived
+function loadFull(slot) {
+    if (!slot.full) {
+        const photo = photos[slot.index];
+        slot.full = addImage(slot, photo.dataset.full, photo.querySelector('img').alt);
+        slot.fullReady = whenLoaded(slot.full);
+    }
+    return slot.fullReady;
+}
+
+function placeSlots() {
+    slots.forEach((slot, i) => {
+        slot.el.style.transform = `translateX(${(i - 1) * step()}px)`;
+        slot.el.setAttribute('aria-hidden', String(i !== 1));
+    });
+    // The photo on screen downloads first, its neighbours after
+    const [prev, now, next] = slots;
+    loadFull(now).then(() => {
+        if (slots[1] !== now) return;
+        loadFull(next);
+        loadFull(prev);
+    });
+}
+
+// ----- Opening and closing -----
+
+// Transform that makes the big photo sit exactly on top of its gallery photo
+function flyTransform(from, to) {
+    return `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${from.width / to.width})`;
+}
+
+// Push every other photo away from the chosen one, fading out (or back in)
+function scatter(chosen, backwards) {
+    const c = chosen.getBoundingClientRect();
+    return photos.filter(photo => photo !== chosen).flatMap(photo => {
+        const r = photo.getBoundingClientRect();
+        if (r.bottom < -300 || r.top > window.innerHeight + 300) return [];
+        const dx = r.left + r.width / 2 - (c.left + c.width / 2);
+        const dy = r.top + r.height / 2 - (c.top + c.height / 2);
+        const push = 220 / (Math.hypot(dx, dy) || 1);
+        const frames = [
+            { transform: 'none', opacity: 1 },
+            { transform: `translate(${dx * push}px, ${dy * push}px) scale(0.85)`, opacity: 0 }
+        ];
+        return photo.animate(backwards ? frames.reverse() : frames, {
+            duration: time(backwards ? 450 : 500), easing: EASE, fill: 'both'
+        });
+    });
+}
+
+const finished = (anims) => Promise.all(anims.map(a => a.finished)).catch(() => {});
+
+async function openViewer(i) {
+    if (state !== 'closed') return;
+    state = 'opening';
+    index = i;
+    const photo = photos[i];
+    const from = photo.getBoundingClientRect();
+
     viewer.hidden = false;
     document.body.style.overflow = 'hidden';
-    closeBtn.focus();
+    track.replaceChildren();
+    slots = [wrap(i - 1), i, wrap(i + 1)].map(makeSlot);
+    placeSlots();
+    const { frame } = slots[1];
+    const to = frame.getBoundingClientRect();
+
+    openAnims = [
+        frame.animate([{ transform: flyTransform(from, to) }, { transform: 'none' }],
+            { duration: time(550), easing: EASE, fill: 'both' }),
+        viewerBg.animate([{ opacity: 0 }, { opacity: 1 }],
+            { duration: time(550), easing: 'ease-in', fill: 'both' }),
+        ...scatter(photo, false)
+    ];
+    photo.style.visibility = 'hidden';
+    closeBtn.focus({ preventScroll: true });
+    pageParts.forEach(part => { part.inert = true; });
+
+    await finished(openAnims);
+    if (state !== 'opening') return;
+    state = 'open';
+    viewer.classList.add('controls-in');
 }
 
-function closeViewer() {
-    viewer.hidden = true;
-    document.body.style.overflow = '';
-    if (lastFocused) lastFocused.focus();
-}
+async function closeViewer() {
+    if (state !== 'open' && state !== 'opening') return;
+    const wasOpening = state === 'opening';
+    state = 'closing';
+    viewer.classList.remove('controls-in');
+    drag = null;
+    if (swipe) swipe.commit();
+    const photo = photos[index];
+    let anims = openAnims;
 
-galleryImgs.forEach((img, index) => {
-    // Make photos reachable and openable from the keyboard
-    img.tabIndex = 0;
-    img.setAttribute('role', 'button');
+    if (wasOpening) {
+        // Closed halfway through opening: just play it backwards
+        anims.forEach(a => a.reverse());
+    } else {
+        openAnims.forEach(a => a.cancel());
+        photos.forEach(p => { p.style.visibility = ''; });
 
-    img.addEventListener('click', () => openViewer(index));
-    img.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            openViewer(index);
+        // After swiping, the photo to return to may be further down the page
+        let rect = photo.getBoundingClientRect();
+        if (rect.top < 60 || rect.bottom > window.innerHeight) {
+            photo.scrollIntoView({ block: 'center', behavior: 'instant' });
         }
-    });
-});
-
-closeBtn.addEventListener('click', closeViewer);
-prevBtn.addEventListener('click', () => showImage(currentIndex - 1));
-nextBtn.addEventListener('click', () => showImage(currentIndex + 1));
-
-// Close on background click
-viewer.addEventListener('click', (e) => {
-    if (e.target === viewer) closeViewer();
-});
-
-// Keyboard controls
-document.addEventListener('keydown', (e) => {
-    if (viewer.hidden) return;
-    if (e.key === 'ArrowRight') showImage(currentIndex + 1);
-    else if (e.key === 'ArrowLeft') showImage(currentIndex - 1);
-    else if (e.key === 'Escape') closeViewer();
-    else if (e.key === 'Tab') {
-        // Keep focus inside the viewer
-        const focusables = [closeBtn, prevBtn, nextBtn];
-        const i = focusables.indexOf(document.activeElement);
-        const next = e.shiftKey
-            ? (i <= 0 ? focusables.length - 1 : i - 1)
-            : (i + 1) % focusables.length;
-        e.preventDefault();
-        focusables[next].focus();
+        photos.forEach(p => {
+            p.style.transition = 'none';
+            const r = p.getBoundingClientRect();
+            if (r.top < window.innerHeight) p.classList.add('reveal');
+        });
+        rect = photo.getBoundingClientRect();
+        const { frame } = slots[1];
+        const here = frame.getBoundingClientRect();
+        anims = [
+            frame.animate([{ transform: 'none' }, { transform: flyTransform(rect, here) }],
+                { duration: time(450), easing: EASE, fill: 'both' }),
+            viewerBg.animate([{ opacity: 1 }, { opacity: 0 }],
+                { duration: time(350), easing: 'ease-out', fill: 'both' }),
+            ...scatter(photo, true)
+        ];
+        photo.style.visibility = 'hidden';
     }
+
+    await finished(anims);
+    photos.forEach(p => { p.style.visibility = ''; });
+    viewer.hidden = true;
+    anims.forEach(a => a.cancel());
+    track.replaceChildren();
+    slots = [];
+    pageParts.forEach(part => { part.inert = false; });
+    document.body.style.overflow = '';
+    void photo.offsetWidth; // settle everything before switching transitions back on
+    photos.forEach(p => { p.style.transition = ''; });
+    photo.focus({ preventScroll: true });
+    state = 'closed';
+}
+
+// ----- Moving between photos -----
+
+// Slide the row of photos to the next (1) or previous (-1) one, or back (0)
+function slideTo(direction, fromX = 0) {
+    if (state !== 'open') return;
+    if (swipe) swipe.commit();
+
+    const anim = track.animate(
+        [{ transform: `translateX(${fromX}px)` }, { transform: `translateX(${-direction * step()}px)` }],
+        { duration: time(380), easing: EASE, fill: 'both' }
+    );
+    track.style.transform = '';
+    const current = {
+        commit() {
+            if (swipe !== current) return;
+            swipe = null;
+            if (direction) {
+                index = wrap(index + direction);
+                if (direction > 0) {
+                    slots.shift().el.remove();
+                    slots.push(makeSlot(wrap(index + 1)));
+                } else {
+                    slots.pop().el.remove();
+                    slots.unshift(makeSlot(wrap(index - 1)));
+                }
+                placeSlots();
+            }
+            anim.cancel();
+        }
+    };
+    swipe = current;
+    anim.onfinish = current.commit;
+}
+
+// ----- Swiping: the photo follows your thumb (or the mouse) -----
+let drag = null;
+let justDragged = false;
+
+viewer.addEventListener('pointerdown', (e) => {
+    justDragged = false;
+    if (!e.isPrimary) {
+        // Second finger down: it's a pinch, not a swipe
+        if (drag?.moving) slideTo(0, drag.x);
+        drag = null;
+        return;
+    }
+    const zoomed = window.visualViewport && window.visualViewport.scale > 1.01;
+    if (state !== 'open' || zoomed || e.button !== 0 || e.target.closest('button')) return;
+    drag = { id: e.pointerId, startX: e.clientX, startY: e.clientY, x: 0, moving: false, lastX: e.clientX, lastT: e.timeStamp, speed: 0 };
 });
 
-// Swipe left/right on touch screens
-let touchStartX = null;
-viewer.addEventListener('touchstart', (e) => {
-    touchStartX = e.touches[0].clientX;
-}, { passive: true });
-viewer.addEventListener('touchend', (e) => {
-    if (touchStartX === null) return;
-    const dx = e.changedTouches[0].clientX - touchStartX;
-    if (Math.abs(dx) > 50) showImage(currentIndex + (dx < 0 ? 1 : -1));
-    touchStartX = null;
+viewer.addEventListener('pointermove', (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const dx = e.clientX - drag.startX;
+    if (!drag.moving) {
+        if (Math.abs(dx) < 8 || Math.abs(dx) < Math.abs(e.clientY - drag.startY)) return;
+        drag.moving = true;
+        if (swipe) swipe.commit();
+        viewer.setPointerCapture(e.pointerId);
+    }
+    const dt = e.timeStamp - drag.lastT;
+    if (dt > 0) drag.speed = 0.6 * ((e.clientX - drag.lastX) / dt) + 0.4 * drag.speed;
+    drag.lastX = e.clientX;
+    drag.lastT = e.timeStamp;
+    drag.x = dx;
+    track.style.transform = `translateX(${dx}px)`;
+});
+
+function endDrag(e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    const { moving, x, speed, lastT } = drag;
+    drag = null;
+    if (!moving) return;
+    justDragged = true;
+    // Change photo after a quick flick, or after dragging far enough
+    const flick = e.timeStamp - lastT < 80 && Math.abs(speed) > 0.35 && Math.sign(speed) === Math.sign(x);
+    const far = Math.abs(x) > viewer.clientWidth * 0.25;
+    slideTo(e.type === 'pointerup' && (flick || far) ? -Math.sign(x) : 0, x);
+}
+viewer.addEventListener('pointerup', endDrag);
+viewer.addEventListener('pointercancel', endDrag);
+
+// ----- Buttons, keyboard, resizing -----
+photos.forEach((photo, i) => photo.addEventListener('click', () => openViewer(i)));
+closeBtn.addEventListener('click', closeViewer);
+prevBtn.addEventListener('click', () => slideTo(-1));
+nextBtn.addEventListener('click', () => slideTo(1));
+
+// Click beside the photo to close (but not when letting go after a swipe)
+viewer.addEventListener('click', (e) => {
+    if (!justDragged && !e.target.closest('button, .viewer-frame')) closeViewer();
+});
+
+document.addEventListener('keydown', (e) => {
+    if (state === 'closed') return;
+    if (e.key === 'ArrowRight') slideTo(1);
+    else if (e.key === 'ArrowLeft') slideTo(-1);
+    else if (e.key === 'Escape') closeViewer();
+});
+
+window.addEventListener('resize', () => {
+    if (state === 'closed') return;
+    slots.forEach(sizeFrame);
+    placeSlots();
 });
