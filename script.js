@@ -80,6 +80,7 @@ startSlideshow();
 
 // ---------- Gallery scroll reveal ----------
 const photos = Array.from(document.querySelectorAll('.photo'));
+const revealItems = document.querySelectorAll('.photo, .about-pic');
 
 if ('IntersectionObserver' in window) {
     const observer = new IntersectionObserver((entries) => {
@@ -91,9 +92,9 @@ if ('IntersectionObserver' in window) {
         });
     }, { threshold: 0.1 });
 
-    photos.forEach(photo => observer.observe(photo));
+    revealItems.forEach(item => observer.observe(item));
 } else {
-    photos.forEach(photo => photo.classList.add('reveal'));
+    revealItems.forEach(item => item.classList.add('reveal'));
 }
 
 // ---------- Fullscreen viewer ----------
@@ -104,6 +105,8 @@ const closeBtn = viewer.querySelector('.viewer-close');
 const prevBtn = viewer.querySelector('.viewer-prev');
 const nextBtn = viewer.querySelector('.viewer-next');
 const pageParts = document.querySelectorAll('header, main, footer');
+// Everything besides the photos that moves away when a photo opens
+const surroundings = document.querySelectorAll('.navbar, .landing, .highlights h2, .about-pic, .about-text, footer');
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
 const EASE = 'cubic-bezier(0.22, 0.8, 0.24, 1)';
@@ -165,6 +168,7 @@ function makeSlot(photoIndex) {
             if (!thumb.naturalWidth || slot.full?.classList.contains('loaded')) return;
             const img = addImage(slot, thumb.currentSrc, '');
             frame.prepend(img); // keep it underneath the full version
+            slot.full?.classList.add('over');
             whenLoaded(img);
         });
     }
@@ -176,6 +180,7 @@ function loadFull(slot) {
     if (!slot.full) {
         const photo = photos[slot.index];
         slot.full = addImage(slot, photo.dataset.full, photo.querySelector('img').alt);
+        if (slot.frame.querySelector('img.loaded:not(:last-child)')) slot.full.classList.add('over');
         slot.fullReady = whenLoaded(slot.full);
     }
     return slot.fullReady;
@@ -202,11 +207,11 @@ function flyTransform(from, to) {
     return `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${from.width / to.width})`;
 }
 
-// Push every other photo away from the chosen one, fading out (or back in)
+// Push everything else away from the chosen photo, fading out (or back in)
 function scatter(chosen, backwards) {
     const c = chosen.getBoundingClientRect();
-    return photos.filter(photo => photo !== chosen).flatMap(photo => {
-        const r = photo.getBoundingClientRect();
+    return [...photos, ...surroundings].filter(el => el !== chosen).flatMap(el => {
+        const r = el.getBoundingClientRect();
         if (r.bottom < -300 || r.top > window.innerHeight + 300) return [];
         const dx = r.left + r.width / 2 - (c.left + c.width / 2);
         const dy = r.top + r.height / 2 - (c.top + c.height / 2);
@@ -215,7 +220,7 @@ function scatter(chosen, backwards) {
             { transform: 'none', opacity: 1 },
             { transform: `translate(${dx * push}px, ${dy * push}px) scale(0.85)`, opacity: 0 }
         ];
-        return photo.animate(backwards ? frames.reverse() : frames, {
+        return el.animate(backwards ? frames.reverse() : frames, {
             duration: time(backwards ? 450 : 500), easing: EASE, fill: 'both'
         });
     });
@@ -280,7 +285,10 @@ async function closeViewer() {
         photos.forEach(p => {
             p.style.transition = 'none';
             const r = p.getBoundingClientRect();
-            if (r.top < window.innerHeight) p.classList.add('reveal');
+            if (r.top < window.innerHeight && !p.classList.contains('reveal')) {
+                p.querySelector('img').style.transition = 'none';
+                p.classList.add('reveal');
+            }
         });
         rect = photo.getBoundingClientRect();
         const { frame } = slots[1];
@@ -304,7 +312,10 @@ async function closeViewer() {
     pageParts.forEach(part => { part.inert = false; });
     document.body.style.overflow = '';
     void photo.offsetWidth; // settle everything before switching transitions back on
-    photos.forEach(p => { p.style.transition = ''; });
+    photos.forEach(p => {
+        p.style.transition = '';
+        p.querySelector('img').style.transition = '';
+    });
     photo.focus({ preventScroll: true });
     state = 'closed';
 }

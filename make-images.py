@@ -21,7 +21,7 @@ IMAGES = Path(__file__).parent / "images"
 OUT = IMAGES / "web"
 GRID_WIDTHS = [400, 800]
 SLIDE_WIDTHS = [1280, 1920]
-GRID_SIZES = "(max-width: 600px) 46vw, (max-width: 900px) 31vw, (max-width: 1400px) 23vw, 315px"
+GRID_SIZES = "(max-width: 600px) 60vw, (max-width: 900px) 31vw, (max-width: 1400px) 23vw, 315px"
 
 
 def save(img, name, quality):
@@ -63,7 +63,7 @@ def process(stem):
 def gallery_html(p, alt="DESCRIBE THE PHOTO"):
     s = f"images/web/{p['stem']}"
     return (
-        f'<button type="button" class="photo blur-up" data-full="{s}-full.webp" style="--blur: url({p["blur"]})">\n'
+        f'<button type="button" class="photo blur-up" data-full="{s}-full.webp" style="--ratio: {p["w"] / p["h"]:.4f}; --blur: url({p["blur"]})">\n'
         f'    <img src="{s}-800.webp" srcset="{s}-400.webp 400w, {s}-800.webp 800w" sizes="{GRID_SIZES}"'
         f' alt="{alt}" width="{p["w"]}" height="{p["h"]}" loading="lazy" decoding="async">\n'
         f"</button>"

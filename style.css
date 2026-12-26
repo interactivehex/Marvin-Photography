@@ -66,11 +66,16 @@ button {
 
 .blur-up img {
     position: relative;
-    transition: opacity 0.7s ease;
+    transition: opacity 0.6s ease, filter 1.8s cubic-bezier(0.3, 0, 0.3, 1);
 }
 
-.js .blur-up img:not(.loaded) {
+/* The sharp photo arrives just as blurred as the preview, then the blur slowly
+   melts away. Waits for .reveal so it happens when you can actually see it. */
+.js .blur-up img:not(.loaded),
+.js .photo:not(.reveal) img,
+.js .about-pic:not(.reveal) img {
     opacity: 0;
+    filter: blur(16px);
 }
 
 /* Navbar */
@@ -147,7 +152,7 @@ nav {
     height: 100%;
     object-fit: cover;
     object-position: top;
-    filter: brightness(70%);
+    filter: blur(0) brightness(70%);
     display: block;
     user-select: none;
     pointer-events: none;
@@ -155,6 +160,10 @@ nav {
 
 .slide.blur-up::before {
     background-position: top;
+    filter: blur(20px) brightness(70%);
+}
+
+.js .slide.blur-up img:not(.loaded) {
     filter: blur(20px) brightness(70%);
 }
 
@@ -389,8 +398,12 @@ footer {
     inset: 0;
     width: 100%;
     height: 100%;
-    transition: opacity 0.4s ease;
     pointer-events: none;
+}
+
+/* Full quality version on top of an already sharp gallery version: only fade */
+.js .viewer-frame img.over {
+    filter: none;
 }
 
 /* Buttons slide in once the photo has finished opening */
@@ -450,12 +463,23 @@ footer {
     .highlights {
         padding: 20px;
     }
+    /* Rows that always fill the full width without cropping: photos in a row
+       share the same height, and wide photos get a row to themselves */
     .gallery {
-        column-count: 2;
-        column-gap: 12px;
+        --row: calc((100vw - 48px) / 2.12);
+        column-count: auto;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
     }
     .photo {
-        margin-bottom: 12px;
+        flex: calc(var(--ratio) * 100) 1 calc(var(--ratio) * var(--row));
+        width: auto;
+        min-width: 0;
+        margin-bottom: 0;
+    }
+    .highlights h2 {
+        margin: 24px 0;
     }
     .title {
         bottom: 210px;
