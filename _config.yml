@@ -1,0 +1,3 @@
+# Keep these out of the public website (folders starting with _ already are)
+exclude:
+  - Dashboard.bat

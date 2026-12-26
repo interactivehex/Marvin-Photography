@@ -78,6 +78,93 @@ document.addEventListener('visibilitychange', () => {
 dots[current].setAttribute('aria-current', 'true');
 startSlideshow();
 
+// ---------- Visit counter ----------
+// Counts visits, where they came from, and which photos get opened.
+// No cookies, names or IP addresses are saved. Seen in the dashboard on Marvin's PC.
+const COUNTER_URL = 'https://ztxqvkfoprregibylqzn.supabase.co/rest/v1/rpc/track';
+const COUNTER_KEY = 'sb_publishable_TonAG62jncBTkPM-Z7usXw_jMssLZk5'; // public on purpose, can only add visits
+
+const SOURCES = [
+    ['Instagram', /instagram/], ['Facebook', /facebook|fb\.com|messenger/], ['TikTok', /tiktok/],
+    ['YouTube', /youtube|youtu\.be/], ['X', /^(www\.)?(x|twitter)\.com$|^t\.co$/], ['WhatsApp', /whatsapp/],
+    ['Reddit', /reddit/], ['Google', /(^|\.)google\.|googlequicksearchbox/], ['Bing', /bing\.com/],
+    ['DuckDuckGo', /duckduckgo/], ['GitHub', /github/]
+];
+
+// Browser storage can be blocked, in which case we simply carry on without it
+function remember(store, key, value) {
+    try {
+        if (value !== undefined) window[store].setItem(key, value);
+        return window[store].getItem(key);
+    } catch {
+        return null;
+    }
+}
+
+const query = new URLSearchParams(location.search);
+// Opening marvin.photos/?notme once on a device stops counting it
+if (query.has('notme')) remember('localStorage', 'notme', '1');
+
+const counting = /^(www\.)?marvin\.photos$/.test(location.hostname)
+    && !remember('localStorage', 'notme')
+    && !navigator.webdriver
+    && !/bot|crawl|spider|preview|lighthouse/i.test(navigator.userAgent);
+
+function record(details) {
+    if (!counting) return;
+    fetch(COUNTER_URL, {
+        method: 'POST',
+        keepalive: true,
+        headers: { 'Content-Type': 'application/json', apikey: COUNTER_KEY },
+        body: JSON.stringify({ p_device: window.matchMedia('(pointer: coarse)').matches ? 'Phone' : 'Computer', ...details })
+    }).catch(() => {}); // never let counting get in the way of the site
+}
+
+// Works out { source: 'Instagram', link: 'https://...' } from how someone got here
+function whereFrom(params, referrer, userAgent) {
+    const tag = params.get('from') || params.get('utm_source');
+    let link = null;
+    let source = 'Direct';
+    try {
+        const url = new URL(referrer);
+        if (!/^(www\.)?marvin\.photos$/.test(url.hostname)) {
+            link = url.origin === 'null' ? `${url.protocol}//${url.hostname}` : url.origin + url.pathname;
+            const known = SOURCES.find(([, pattern]) => pattern.test(url.hostname));
+            source = known ? known[0] : url.hostname.replace(/^www\./, '');
+        }
+    } catch { /* no referrer: typed in, a bookmark, or an app that hides it */ }
+    if (source === 'Direct') {
+        if (/Instagram/.test(userAgent)) source = 'Instagram';
+        else if (/FBAN|FBAV/.test(userAgent)) source = 'Facebook';
+        else if (/musical_ly|BytedanceWebview|TikTok/.test(userAgent)) source = 'TikTok';
+    }
+    if (tag) {
+        const known = SOURCES.find(([name]) => name.toLowerCase() === tag.toLowerCase());
+        source = known ? known[0] : tag;
+    }
+    return { source, link };
+}
+
+// One visit per tab, however many times it is refreshed
+if (counting && !remember('sessionStorage', 'counted')) {
+    remember('sessionStorage', 'counted', '1');
+    const { source, link } = whereFrom(query, document.referrer, navigator.userAgent);
+    record({ p_kind: 'visit', p_source: source, p_link: link });
+}
+
+// Tidy ?from=... out of the address bar so it isn't shared onwards
+if (['from', 'notme', 'utm_source', 'utm_medium', 'utm_campaign'].some(name => query.has(name))) {
+    history.replaceState(null, '', location.pathname + location.hash);
+}
+
+const openedPhotos = new Set();
+function trackPhoto(photo) {
+    const name = photo.dataset.full.match(/([\w-]+)-full\./)?.[1];
+    if (!name || openedPhotos.has(name)) return;
+    openedPhotos.add(name);
+    record({ p_kind: 'photo', p_photo: name });
+}
+
 // ---------- Gallery scroll reveal ----------
 const photos = Array.from(document.querySelectorAll('.photo'));
 const revealItems = document.querySelectorAll('.photo, .about-pic');
@@ -234,6 +321,7 @@ async function openViewer(i) {
     index = i;
     const photo = photos[i];
     const from = photo.getBoundingClientRect();
+    trackPhoto(photo);
 
     viewer.hidden = false;
     document.body.style.overflow = 'hidden';

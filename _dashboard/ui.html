@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashboard - Marvin Photos</title>
+<link rel="icon" type="image/png" href="/site/images/favicon.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,700&display=swap">
+<style>
+:root {
+    color-scheme: dark;
+    --page: #0c0c0c; --surface: #191919; --raised: #242424; --line: #333;
+    --text: #efefef; --muted: #9c9c9c; --mark: #338ced; --bad: #eb6263;
+    font: 15px/1.45 system-ui, "Segoe UI", sans-serif;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--page); color: var(--text); padding-bottom: 110px; }
+h1, h2 { font-family: "Bodoni Moda", Georgia, serif; margin: 0; }
+h1 { font-size: 24px; }
+h2 { font-size: 22px; }
+h3 { font-size: 15px; font-weight: 600; margin: 0 0 14px; }
+p { margin: 0; }
+.muted { color: var(--muted); }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; background: var(--raised); border: 1px solid var(--line); border-radius: 8px; padding: 7px 14px; }
+button:hover:not(:disabled) { border-color: #666; }
+button:disabled { opacity: .4; cursor: default; }
+button.main { background: var(--text); color: #111; border-color: var(--text); font-weight: 600; }
+button.main:hover:not(:disabled) { background: #fff; }
+input[type=text] { width: 100%; background: var(--page); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; }
+:focus-visible { outline: 2px solid var(--mark); outline-offset: 2px; }
+header { position: sticky; top: 0; z-index: 5; background: rgb(12 12 12 / .92); backdrop-filter: blur(12px); border-bottom: 1px solid var(--line); }
+header > div, main { max-width: 1160px; margin: auto; padding: 14px 24px; }
+header > div { display: flex; align-items: center; gap: 28px; flex-wrap: wrap; }
+[role=tablist] { display: flex; gap: 6px; }
+[role=tab] { background: none; border-color: transparent; color: var(--muted); }
+[role=tab][aria-selected=true] { color: var(--text); background: var(--raised); }
+header a { margin-left: auto; color: var(--muted); }
+section { margin-top: 26px; }
+.card { background: var(--surface); border-radius: 12px; padding: 20px; min-width: 0; }
+.row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.head { justify-content: space-between; margin-bottom: 14px; }
+
+/* visits */
+.ranges { display: inline-flex; gap: 4px; }
+.ranges button { background: none; border-color: transparent; color: var(--muted); }
+.ranges button[aria-pressed=true] { background: var(--raised); color: var(--text); }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin: 18px 0 16px; }
+.tile .value { font-size: 34px; font-weight: 600; line-height: 1.2; }
+.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(400px, 100%), 1fr)); gap: 16px; margin-top: 16px; }
+.chart { position: relative; height: 230px; margin-left: 38px; }
+.grid { position: absolute; left: 0; right: 0; border-top: 1px solid var(--line); }
+.grid span { position: absolute; right: 100%; margin-right: 8px; transform: translateY(-50%); color: var(--muted); font-size: 12px; }
+.cols { position: absolute; inset: 0; display: flex; }
+.col { flex: 1; min-width: 0; display: flex; align-items: flex-end; justify-content: center; padding: 0 1px; border: 0; border-radius: 0; background: none; }
+.col i { display: block; width: 100%; max-width: 24px; background: var(--mark); border-radius: 4px 4px 0 0; }
+.col:hover i, .col:focus-visible i { filter: brightness(1.25); }
+.xaxis { display: flex; justify-content: space-between; margin: 8px 0 0 38px; color: var(--muted); font-size: 12px; }
+.bars { display: grid; gap: 10px; }
+.bar { display: grid; grid-template-columns: 130px 1fr; align-items: center; gap: 12px; }
+.bar.pic { grid-template-columns: 44px 130px 1fr; }
+.bar img { width: 44px; height: 44px; object-fit: cover; border-radius: 6px; display: block; }
+.bar .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bar .track { display: flex; align-items: center; gap: 8px; }
+.bar i { height: 16px; min-width: 2px; background: var(--mark); border-radius: 0 4px 4px 0; }
+table { width: 100%; border-collapse: collapse; }
+td, th { text-align: left; padding: 7px 0; border-bottom: 1px solid var(--line); font-weight: 400; overflow-wrap: anywhere; }
+th { color: var(--muted); font-size: 13px; }
+td:last-child, th:last-child { white-space: nowrap; overflow-wrap: normal; width: 1%; text-align: right; font-variant-numeric: tabular-nums; padding-left: 16px; }
+details { margin-top: 14px; }
+summary { cursor: pointer; color: var(--muted); }
+#tip { position: fixed; z-index: 20; pointer-events: none; background: #333; border-radius: 8px; padding: 7px 11px; box-shadow: 0 4px 18px rgb(0 0 0 / .5); }
+#tip b { display: block; font-size: 17px; }
+
+/* photos */
+.photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 16px; }
+.photos.wide { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+.item { background: var(--surface); border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; border: 2px solid transparent; }
+.item img { width: 100%; height: 190px; object-fit: contain; background: #000; display: block; cursor: grab; }
+.item .body { padding: 12px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.item .tools { display: flex; flex-wrap: wrap; gap: 6px; }
+.item .tools button { padding: 5px 9px; font-size: 13px; }
+.item .tools .push { margin-left: auto; }
+.item.dragging { opacity: .35; }
+.item.over { border-color: var(--mark); }
+.add { border: 2px dashed #555; background: none; border-radius: 12px; min-height: 200px; color: var(--muted); width: 100%; }
+.add.over { border-color: var(--mark); color: var(--text); }
+#aboutPic { width: 230px; }
+#aboutPic img { cursor: default; }
+
+#bar { position: fixed; left: 0; right: 0; bottom: 0; background: var(--raised); border-top: 1px solid var(--line); z-index: 6; }
+#bar > div { max-width: 1160px; margin: auto; padding: 14px 24px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+#bar p { margin-right: auto; }
+#toast { position: fixed; left: 50%; bottom: 90px; transform: translateX(-50%); background: #333; padding: 12px 18px; border-radius: 10px; z-index: 30; max-width: min(620px, 92vw); box-shadow: 0 6px 24px rgb(0 0 0 / .5); }
+#toast.bad { border-left: 4px solid var(--bad); }
+dialog { background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: 14px; padding: 24px; max-width: 420px; }
+dialog::backdrop { background: rgb(0 0 0 / .6); }
+dialog .row { justify-content: flex-end; margin-top: 20px; }
+body.busy { cursor: progress; }
+body.busy main { opacity: .6; pointer-events: none; }
+</style>
+</head>
+<body>
+<header><div>
+    <h1>Marvin Photos</h1>
+    <div role="tablist">
+        <button role="tab" id="tab-visits" aria-controls="visits" aria-selected="true">Visits</button>
+        <button role="tab" id="tab-photos" aria-controls="photos" aria-selected="false">Photos</button>
+    </div>
+    <a href="https://marvin.photos/?notme" target="_blank" rel="noopener">Open my site</a>
+</div></header>
+
+<main>
+<div id="visits" role="tabpanel" aria-labelledby="tab-visits">
+    <section class="row head" style="margin-bottom:0">
+        <div class="ranges" id="ranges"></div>
+        <button id="refresh">Refresh</button>
+    </section>
+    <p id="statsError" class="card" style="margin-top:16px" hidden></p>
+    <div id="statsBody" hidden>
+        <div class="tiles">
+            <div class="card tile"><p class="muted">Visits</p><p class="value" id="tVisits"></p><p class="muted" id="tDelta"></p></div>
+            <div class="card tile"><p class="muted">Today</p><p class="value" id="tToday"></p></div>
+            <div class="card tile"><p class="muted">Photos opened</p><p class="value" id="tOpens"></p></div>
+        </div>
+        <div class="card">
+            <h3 id="daysTitle">Visits per day</h3>
+            <div class="chart" id="chart"></div>
+            <div class="xaxis" id="xaxis"></div>
+            <details><summary>Show as a table</summary><table id="daysTable"></table></details>
+        </div>
+        <div class="two">
+            <div class="card"><h3>Where people came from</h3><div class="bars" id="sources"></div></div>
+            <div class="card"><h3>Most opened photos</h3><div class="bars" id="topPhotos"></div></div>
+            <div class="card"><h3>Exact links</h3><table id="links"></table></div>
+            <div class="card"><h3>Phone or computer</h3><div class="bars" id="devices"></div></div>
+        </div>
+    </div>
+    <section class="card">
+        <h3>Make a link you can track</h3>
+        <p class="muted" style="margin-bottom:12px">Apps often hide where people came from. Use a different link in each place, and its name shows up above.</p>
+        <div class="row">
+            <input type="text" id="tag" value="Instagram" aria-label="Where you'll post the link" style="width:200px" maxlength="40">
+            <code id="taggedLink"></code>
+            <button id="copyLink">Copy link</button>
+        </div>
+        <p class="muted" style="margin-top:14px">To leave out your own visits, open <code>marvin.photos/?notme</code> once on each of your devices.</p>
+    </section>
+</div>
+
+<div id="photos" role="tabpanel" aria-labelledby="tab-photos" hidden>
+    <section>
+        <div class="head"><h2>Gallery</h2><p class="muted">Drag photos to change the order. The description helps Google and blind visitors.</p></div>
+        <div class="photos" id="gallery"></div>
+    </section>
+    <section>
+        <div class="head"><h2>Big slideshow</h2><p class="muted">Wide photos look best here.</p></div>
+        <div class="photos wide" id="slides"></div>
+    </section>
+    <section>
+        <div class="head"><h2>Profile picture</h2></div>
+        <div id="aboutPic"></div>
+    </section>
+    <section>
+        <div class="head"><h2>Copyright year</h2><p class="muted">The line at the very bottom of your site.</p></div>
+        <label class="row">© <input type="text" id="year" maxlength="20" style="width:120px" aria-label="Copyright year"> - Marvin Photos</label>
+    </section>
+</div>
+</main>
+
+<div id="bar" hidden><div>
+    <p><strong>You have changes that aren't on your site yet.</strong></p>
+    <button id="discard">Undo all</button>
+    <button id="preview">Preview</button>
+    <button id="publish" class="main">Publish</button>
+</div></div>
+<div id="tip" hidden></div>
+<div id="toast" role="status" hidden></div>
+<input type="file" id="file" accept="image/jpeg,image/png,image/webp" hidden>
+<dialog id="ask"><p id="askText"></p><div class="row"><button value="no">Cancel</button><button value="yes" class="main" id="askYes"></button></div></dialog>
+
+<script>
+const $ = id => document.getElementById(id);
+const el = (tag, props = {}, ...children) => {
+    const node = Object.assign(document.createElement(tag), props);
+    node.append(...children);
+    return node;
+};
+const num = n => n.toLocaleString('en');
+let site = null;
+
+// ---------- Talking to the server ----------
+async function call(path, options) {
+    let res;
+    try {
+        res = await fetch(path, options);
+    } catch {
+        throw new Error('The dashboard has been closed. Double-click Dashboard to open it again.');
+    }
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Something went wrong.');
+    return data;
+}
+
+let toastTimer;
+function toast(text, bad) {
+    $('toast').textContent = text;
+    $('toast').className = bad ? 'bad' : '';
+    $('toast').hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { $('toast').hidden = true; }, bad ? 12000 : 4500);
+}
+
+async function change(path, body, message) {
+    if (document.body.classList.contains('busy')) return false;
+    document.body.classList.add('busy');
+    try {
+        site = await call(path, { method: 'POST', headers: { 'X-Dashboard': '1' }, body });
+        if (message) toast(message);
+        return true;
+    } catch (e) {
+        toast(e.message, true);
+        return false;
+    } finally {
+        document.body.classList.remove('busy');
+        drawPhotos();
+    }
+}
+
+function confirmFirst(text, yes) {
+    $('askText').textContent = text;
+    $('askYes').textContent = yes;
+    $('ask').returnValue = 'no';
+    $('ask').showModal();
+    return new Promise(done => $('ask').addEventListener('close', () => done($('ask').returnValue === 'yes'), { once: true }));
+}
+$('ask').addEventListener('click', e => { if (e.target.value) $('ask').close(e.target.value); });
+
+// ---------- Tabs ----------
+function openTab(name) {
+    for (const t of ['visits', 'photos']) {
+        $(t).hidden = t !== name;
+        $('tab-' + t).setAttribute('aria-selected', String(t === name));
+    }
+    history.replaceState(null, '', '#' + name);
+}
+$('tab-visits').onclick = () => openTab('visits');
+$('tab-photos').onclick = () => openTab('photos');
+
+// ---------- Photos ----------
+const LISTS = {
+    gallery: { key: 'gallery', end: '-400.webp', fields: [['alt', 'Describe the photo']] },
+    slide: { key: 'slides', end: '-1280.webp', fields: [['title', 'Title'], ['subtitle', 'Date']] }
+};
+
+function pickFile(multiple) {
+    $('file').multiple = multiple;
+    $('file').value = '';
+    $('file').click();
+    return new Promise(done => { $('file').onchange = () => done([...$('file').files]); });
+}
+
+async function addFiles(kind, files) {
+    let added = 0;
+    for (const file of files) {
+        toast(`Preparing ${file.name}...`);
+        if (await change(`/api/upload?kind=${kind}`, file)) added++;
+        else return;
+    }
+    if (added) toast(`Added ${added === 1 ? 'your photo' : added + ' photos'}. Add a ${kind === 'slide' ? 'title' : 'description'}, then press Publish.`);
+}
+
+const saveList = (kind, items, message) =>
+    change(`/api/edit?kind=${kind}`, JSON.stringify({ items: items.map(({ blur, ...rest }) => rest) }), message);
+
+function move(kind, from, to) {
+    const items = [...site[LISTS[kind].key]];
+    items.splice(to, 0, ...items.splice(from, 1));
+    saveList(kind, items);
+}
+
+let dragged = null;
+
+function photoCard(kind, item, i, items) {
+    const { fields, end, key } = LISTS[kind];
+    const label = item.alt || item.title || 'photo';
+    const img = el('img', { src: `/site/images/web/${item.stem}${end}`, alt: label, draggable: true });
+    const inputs = fields.map(([field, hint]) => {
+        const input = el('input', { type: 'text', value: item[field], placeholder: hint, ariaLabel: hint, maxLength: 200 });
+        input.onchange = () => {
+            item[field] = input.value.trim();
+            saveList(kind, site[key]);
+        };
+        return input;
+    });
+    const tools = el('div', { className: 'tools' },
+        el('button', { textContent: '←', title: 'Move earlier', ariaLabel: `Move ${label} earlier`, disabled: i === 0, onclick: () => move(kind, i, i - 1) }),
+        el('button', { textContent: '→', title: 'Move later', ariaLabel: `Move ${label} later`, disabled: i === items.length - 1, onclick: () => move(kind, i, i + 1) }),
+        el('button', { textContent: 'Replace', className: 'push', onclick: async () => {
+            const [file] = await pickFile(false);
+            if (file) change(`/api/upload?kind=${kind}&replace=${item.stem}`, file, 'Replaced. Check the text still fits the new photo.');
+        } }),
+        el('button', { textContent: 'Remove', disabled: items.length === 1, onclick: () =>
+            saveList(kind, items.filter(p => p !== item), 'Removed. A copy is kept in _dashboard\\removed.') })
+    );
+    const card = el('div', { className: 'item' }, img, el('div', { className: 'body' }, ...inputs, tools));
+    img.ondragstart = e => { dragged = { kind, i }; e.dataTransfer.effectAllowed = 'move'; card.classList.add('dragging'); };
+    img.ondragend = () => { dragged = null; card.classList.remove('dragging'); };
+    card.ondragover = e => { if (dragged?.kind === kind) { e.preventDefault(); card.classList.add('over'); } };
+    card.ondragleave = () => card.classList.remove('over');
+    card.ondrop = e => {
+        card.classList.remove('over');
+        if (dragged?.kind !== kind) return;
+        e.preventDefault();
+        if (dragged.i !== i) move(kind, dragged.i, i);
+    };
+    return card;
+}
+
+function addButton(kind) {
+    const button = el('button', { className: 'add', textContent: 'Drop photos here, or click to choose' });
+    button.onclick = async () => addFiles(kind, await pickFile(true));
+    button.ondragover = e => { if (!dragged) { e.preventDefault(); button.classList.add('over'); } };
+    button.ondragleave = () => button.classList.remove('over');
+    button.ondrop = e => { e.preventDefault(); button.classList.remove('over'); addFiles(kind, [...e.dataTransfer.files]); };
+    return button;
+}
+// Dropping a photo beside the box shouldn't make the browser open it
+for (const type of ['dragover', 'drop']) window.addEventListener(type, e => { if (!dragged) e.preventDefault(); });
+
+function drawPhotos() {
+    if (!site) return;
+    for (const [kind, box] of [['gallery', $('gallery')], ['slide', $('slides')]]) {
+        const items = site[LISTS[kind].key];
+        box.replaceChildren(...items.map((item, i) => photoCard(kind, item, i, items)), addButton(kind));
+    }
+    $('aboutPic').replaceChildren(el('div', { className: 'item' },
+        el('img', { src: `/site/images/web/${site.about.stem}-600.webp`, alt: 'Profile picture', draggable: false }),
+        el('div', { className: 'body' }, el('div', { className: 'tools' }, el('button', { textContent: 'Replace', onclick: async () => {
+            const [file] = await pickFile(false);
+            if (file) change(`/api/upload?kind=about&replace=${site.about.stem}`, file, 'Profile picture replaced.');
+        } })))));
+    $('year').value = site.year;
+    $('bar').hidden = !site.pending;
+}
+$('year').onchange = () => change('/api/year', JSON.stringify({ year: $('year').value }), 'Year changed. Press Publish to put it on your site.');
+
+$('preview').onclick = () => window.open('/site/index.html', '_blank');
+$('publish').onclick = async () => {
+    const missing = site.gallery.filter(p => !p.alt).length;
+    const note = missing ? ` ${missing === 1 ? 'One photo has' : missing + ' photos have'} no description yet, but that's optional.` : '';
+    if (await confirmFirst(`Put these changes on marvin.photos for everyone to see?${note}`, 'Publish')) {
+        change('/api/publish', '', 'Published. Your site updates in a minute or two.');
+    }
+};
+$('discard').onclick = async () => {
+    if (await confirmFirst('Go back to how your site was when you last published? New photos are kept in _dashboard\\removed.', 'Undo all')) {
+        change('/api/discard', '', 'Back to the published version.');
+    }
+};
+
+// ---------- Visits ----------
+const RANGES = [[7, '7 days'], [30, '30 days'], [90, '3 months'], [365, '1 year']];
+let days = 30;
+let lastStats = null;
+
+$('ranges').append(...RANGES.map(([n, text]) => el('button', { textContent: text, onclick: () => { days = n; loadStats(); } })));
+
+function tip(node, value, label) {
+    const show = (x, y) => {
+        $('tip').replaceChildren(el('b', { textContent: value }), label);
+        $('tip').hidden = false;
+        $('tip').style.left = `${Math.min(x + 14, innerWidth - $('tip').offsetWidth - 8)}px`;
+        $('tip').style.top = `${Math.max(8, y - $('tip').offsetHeight - 10)}px`;
+    };
+    const hide = () => { $('tip').hidden = true; };
+    node.addEventListener('pointermove', e => show(e.clientX, e.clientY));
+    node.addEventListener('pointerleave', hide);
+    node.addEventListener('focus', () => { const r = node.getBoundingClientRect(); show(r.left, r.top); });
+    node.addEventListener('blur', hide);
+}
+
+const visitsText = n => `${num(n)} ${n === 1 ? 'visit' : 'visits'}`;
+const shortDate = d => new Date(d + 'T12:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+
+function table(box, headings, rows) {
+    box.replaceChildren(el('tr', {}, ...headings.map(h => el('th', { textContent: h }))),
+        ...rows.map(row => el('tr', {}, ...row.map(cell => el('td', { textContent: cell })))));
+}
+
+function drawDays(list) {
+    const weekly = list.length > 90;
+    let points = list.map(d => ({ label: shortDate(d.day), n: d.n }));
+    if (weekly) {
+        points = [];
+        for (let end = list.length; end > 0; end -= 7) {
+            const week = list.slice(Math.max(0, end - 7), end);
+            points.unshift({ label: `${shortDate(week[0].day)} to ${shortDate(week.at(-1).day)}`, short: shortDate(week[0].day), n: week.reduce((a, d) => a + d.n, 0) });
+        }
+    }
+    $('daysTitle').textContent = weekly ? 'Visits per week' : 'Visits per day';
+    const max = Math.max(...points.map(p => p.n), 1);
+    const pow = 10 ** Math.floor(Math.log10(max / 4 || 1));
+    const step = Math.max(1, [1, 2, 5, 10].map(m => m * pow).find(s => s * 4 >= max));
+    const top = Math.ceil(max / step) * step;
+    const lines = [];
+    for (let v = 0; v <= top; v += step) {
+        const line = el('div', { className: 'grid' }, el('span', { textContent: num(v) }));
+        line.style.bottom = `${v / top * 100}%`;
+        lines.push(line);
+    }
+    lines.forEach(l => { l.firstChild.style.transform = 'translateY(-50%)'; });
+    const cols = points.map(p => {
+        const fill = el('i');
+        fill.style.height = `${p.n / top * 100}%`;
+        const col = el('button', { className: 'col', ariaLabel: `${p.label}: ${visitsText(p.n)}` }, fill);
+        tip(col, visitsText(p.n), p.label);
+        return col;
+    });
+    $('chart').replaceChildren(...lines, el('div', { className: 'cols' }, ...cols));
+    const marks = [0, .25, .5, .75, 1].map(f => points[Math.round(f * (points.length - 1))]);
+    $('xaxis').replaceChildren(...marks.map(p => el('span', { textContent: p.short || p.label })));
+    table($('daysTable'), [weekly ? 'Week' : 'Day', 'Visits'], [...points].reverse().map(p => [p.label, num(p.n)]));
+}
+
+function drawBars(box, rows, empty, photos) {
+    if (!rows.length) return box.replaceChildren(el('p', { className: 'muted', textContent: empty }));
+    const max = rows[0].n;
+    box.replaceChildren(...rows.map(({ name, n }) => {
+        const photo = photos && site?.gallery.find(p => p.stem === name);
+        const text = photos ? (photo ? photo.alt || 'No description' : 'Removed photo') : name;
+        const fill = el('i');
+        fill.style.width = `calc((100% - 56px) * ${n / max})`;
+        const row = el('div', { className: photos ? 'bar pic' : 'bar' },
+            el('span', { className: 'name', textContent: text }), el('div', { className: 'track' }, fill, el('span', { textContent: num(n) })));
+        if (photos) row.prepend(photo ? el('img', { src: `/site/images/web/${name}-400.webp`, alt: '' }) : el('span'));
+        tip(row, photos ? `Opened ${num(n)} ${n === 1 ? 'time' : 'times'}` : visitsText(n), text);
+        return row;
+    }));
+}
+
+function drawStats(s) {
+    $('tVisits').textContent = num(s.visits);
+    const name = RANGES.find(r => r[0] === days)[1];
+    const change = s.previous ? Math.round((s.visits - s.previous) / s.previous * 100) : null;
+    $('tDelta').textContent = change === null ? `Last ${name}` : `${change >= 0 ? '+' : ''}${num(change)}% vs the ${name} before`;
+    $('tToday').textContent = num(s.today);
+    $('tOpens').textContent = num(s.opens);
+    drawDays(s.days);
+    drawBars($('sources'), s.sources, 'No visits in this period yet.');
+    drawBars($('topPhotos'), s.photos, 'Nobody has opened a photo in this period yet.', true);
+    drawBars($('devices'), s.devices, 'No visits in this period yet.');
+    if (s.links.length) table($('links'), ['Page', 'Visits'], s.links.map(l => [l.name.replace(/^https?:\/\//, ''), num(l.n)]));
+    else $('links').replaceChildren(el('caption', { className: 'muted', textContent: 'When another website sends you someone, its page shows here.', style: 'text-align:left' }));
+}
+
+async function loadStats() {
+    [...$('ranges').children].forEach((b, i) => b.setAttribute('aria-pressed', String(RANGES[i][0] === days)));
+    const wanted = days;
+    try {
+        const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+        const s = await call(`/api/stats?days=${wanted}&tz=${encodeURIComponent(tz)}`);
+        if (wanted !== days) return;
+        lastStats = s;
+        $('statsError').hidden = true;
+        $('statsBody').hidden = false;
+        drawStats(s);
+    } catch (e) {
+        $('statsBody').hidden = true;
+        $('statsError').textContent = e.message;
+        $('statsError').hidden = false;
+    }
+}
+$('refresh').onclick = loadStats;
+
+const tagged = () => 'https://marvin.photos/?from=' + encodeURIComponent($('tag').value.trim() || 'Instagram');
+$('tag').oninput = () => { $('taggedLink').textContent = tagged().replace('https://', ''); };
+$('tag').oninput();
+$('copyLink').onclick = async () => { await navigator.clipboard.writeText(tagged()); toast('Link copied.'); };
+
+// ---------- Start ----------
+if (location.hash === '#photos') openTab('photos');
+call('/api/state').then(s => { site = s; drawPhotos(); }).catch(e => toast(e.message, true)).finally(loadStats);
+setInterval(() => fetch('/api/ping').catch(() => {}), 60000); // tells the dashboard it is still in use
+</script>
+</body>
+</html>
